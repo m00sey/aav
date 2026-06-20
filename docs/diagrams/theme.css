@@ -1,0 +1,11 @@
+/* Edge-label and cluster overrides for mermaid-cli renders (GLEIF brand). */
+.edgeLabel, span.edgeLabel, .edgeLabel p {
+  color: #003336 !important;
+  background-color: #ffffff !important;
+  font-weight: 600;
+  white-space: nowrap !important;
+}
+.edgeLabel foreignObject, .edgeLabels foreignObject { overflow: visible !important; }
+.edgeLabel rect, .label-container { fill: #ffffff !important; }
+.cluster rect { fill: #ffffff !important; stroke: #6A7B7F !important; }
+.cluster-label, .cluster-label p, .cluster span { color: #003336 !important; }

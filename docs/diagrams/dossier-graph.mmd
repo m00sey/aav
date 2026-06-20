@@ -1,0 +1,43 @@
+---
+title: The AAV Dossier Graph
+---
+flowchart TB
+    classDef root fill:#51DAC5,stroke:#003336,stroke-width:2.5px,color:#003336
+    classDef role fill:#DFFBC0,stroke:#027361,stroke-width:2px,color:#003336
+    classDef dossier fill:#E5DCE6,stroke:#403E78,stroke-width:2.5px,color:#003336
+    classDef artifact fill:#FFFFFF,stroke:#19A5FF,stroke-width:2px,color:#003336
+    classDef file fill:#FFFFFF,stroke:#FFA300,stroke-width:2px,color:#003336
+
+    GLEIF["GLEIF<br/>root of trust"]:::root
+    QVIc["QVI credential"]:::role
+    LEc["Legal Entity credential<br/>(the LOU)"]:::role
+    ECRc["ECR role credential<br/>(the signer)"]:::role
+
+    GLEIF -- issues --> QVIc
+    QVIc -- issues --> LEc
+    LEc -- issues --> ECRc
+
+    D["Verifiable Dossier<br/>signed and anchored by the signer"]:::dossier
+    W1["Foreign Artifact Wrapper"]:::artifact
+    W2["Foreign Artifact Wrapper"]:::artifact
+    Wn["Foreign Artifact Wrapper<br/>(one per component)"]:::artifact
+    P1["Questionnaire"]:::file
+    P2["Financials"]:::file
+    Pn["each AAV document"]:::file
+
+    D -- "authority edge" --> ECRc
+    D -- "artifact edge" --> W1
+    D -- "artifact edge" --> W2
+    D -- "artifact edge" --> Wn
+    W1 -- "commits digest of" --> P1
+    W2 -- "commits digest of" --> P2
+    Wn -- "commits digest of" --> Pn
+
+    subgraph LEGEND[" Legend "]
+        direction LR
+        Lr["GLEIF root"]:::root
+        Lc["vLEI credential"]:::role
+        Ld["Dossier"]:::dossier
+        La["Wrapper"]:::artifact
+        Lf["Document"]:::file
+    end
