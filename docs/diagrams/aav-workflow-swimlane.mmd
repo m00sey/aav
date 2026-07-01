@@ -1,0 +1,29 @@
+---
+title: AAV Submission and Verification — Workflow
+---
+sequenceDiagram
+    autonumber
+    participant GLEIF
+    participant QVI as Qualified vLEI Issuer
+    participant LOU as Legal Entity (LOU)
+    participant REP as Authorized Representative
+
+    Note over GLEIF,REP: Credential setup (periodic)
+    GLEIF->>QVI: Issue QVI credential
+    QVI->>LOU: Issue LE credential
+    LOU->>REP: Issue ECR role credential
+
+    Note over REP: Prepare and sign the AAV
+    REP->>REP: Wrap each document (commit its digest)
+    REP->>REP: Bind documents + cover sheet + authority into one Dossier
+    REP->>REP: Sign by anchoring it in own key log
+
+    REP->>GLEIF: IPEX grant — present the Dossier (documents alongside)
+    GLEIF-->>REP: IPEX admit (received)
+
+    Note over GLEIF: Verify offline, from the package alone
+    GLEIF->>GLEIF: Signature and signing authority
+    GLEIF->>GLEIF: Authority chain to GLEIF
+    GLEIF->>GLEIF: Nothing revoked
+    GLEIF->>GLEIF: Re-hash every document
+    GLEIF-->>REP: VALID / INVALID / INDETERMINATE

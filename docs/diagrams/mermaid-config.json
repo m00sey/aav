@@ -4,6 +4,16 @@
     "fontFamily": "Calibri, system-ui, Arial, sans-serif",
     "fontSize": "15px",
     "lineColor": "#6A7B7F",
-    "primaryTextColor": "#003336"
+    "primaryTextColor": "#003336",
+    "actorBkg": "#51DAC5",
+    "actorBorder": "#003336",
+    "actorTextColor": "#003336",
+    "actorLineColor": "#6A7B7F",
+    "signalColor": "#003336",
+    "signalTextColor": "#003336",
+    "noteBkgColor": "#DFFBC0",
+    "noteBorderColor": "#027361",
+    "noteTextColor": "#003336",
+    "sequenceNumberColor": "#FFFFFF"
   }
 }
