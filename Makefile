@@ -1,4 +1,4 @@
-.PHONY: help install schemas witnesses demo test clean
+.PHONY: help install schemas witnesses demo test docx clean
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -18,6 +18,9 @@ demo:  ## Run the end-to-end demo (witnesses must already be up)
 
 test:  ## Run the test suite
 	uv run pytest
+
+docx:  ## Build .docx of the signing doc + implementation guide (pandoc, npx)
+	python3 scripts/build_docx.py
 
 clean:  ## Remove emitted artifacts (KELs/TELs/keystores/CESR)
 	rm -rf artifacts

@@ -21,7 +21,7 @@ Wrapper][faw], binds those wrappers and their ECR authority into one Dossier,
 signs by anchoring the dossier's issuance in their KEL, and presents it to GLEIF
 as a signed **IPEX grant**. GLEIF verifies by replaying the package: the signing
 key state at the anchoring event, the ECR → LE → QVI → GLEIF authority chain,
-revocation status, and each document's committed digest — from the submitted
+revocation status, and each document's committed digest, all from the submitted
 package alone, against key state rather than a CA.
 
 ### Who issues what
@@ -85,24 +85,25 @@ sequenceDiagram
 ```
 
 1. **Identity & authority.** GLEIF is the root; the QVI holds a QVI credential;
-   the LOU holds an LE credential (edged to the QVI credential); the authorized
-   representative holds an ECR issued by the LOU/QVI (edged to the LE).
+   the LOU holds an LE credential edged to the QVI credential; the authorized
+   representative holds an ECR, issued by the LOU/QVI and edged to the LE.
 2. **Wrap each component.** One issuee-less Foreign Artifact Wrapper *attestation*
-   per document, committing an externalized SAID (xSAID — a CESR-encoded digest)
-   over the file's raw bytes. The identifier is carried externally (wrapper +
-   filename), never injected (injecting would break a PDF's xref and the digest).
+   per document, committing an externalized SAID (xSAID), a CESR-encoded digest
+   over the file's raw bytes. The identifier is carried externally, in the wrapper
+   and the filename, never injected; injection would break a PDF's xref and the
+   digest.
 3. **Assemble.** One Dossier attestation: the `a` block carries the AAV cover
-   sheet + attestation (§3); the `e` edges enumerate every wrapper
-   (named for its AAV checklist line item, e.g. `questionnaire`, `financials`) and the ECR
-   (`authority`).
+   sheet + attestation (§3); the `e` edges enumerate the ECR (`authority`) and
+   every wrapper, each named for its AAV checklist line item, e.g.
+   `questionnaire`, `financials`.
 4. **Sign.** The representative anchors the dossier's issuance in their KEL,
    witnessed. The signature *is* the anchoring key event, not a detached signature.
-5. **Submit.** Present the dossier to GLEIF as a signed **IPEX grant** — conveying
+5. **Submit.** Present the dossier to GLEIF as a signed **IPEX grant**, conveying
    the dossier, the wrappers, the credential chain, and the supporting event logs
    as one self-contained CESR stream, with the documents alongside. GLEIF admits
    it. The grant is signed by the representative's AID, so the submission itself is
-   authenticated and non-repudiable. (This mirrors the existing grant flow to the
-   vLEI reporting API.)
+   authenticated and non-repudiable. This mirrors the existing grant flow to the
+   vLEI reporting API.
 
 ---
 
@@ -141,32 +142,34 @@ flowchart TB
     Wn -- "commits digest of" --> Pn
 ```
 
-Each credential is anchored in its *issuer's* own key log; the dossier's signature
-is its issuance anchored in the signer's key log (they are not all in one log).
+Each credential is anchored in its *issuer's* own key log, and the dossier's
+signature is its issuance anchored in the signer's key log; the events are not
+all in one log.
 
 ### The dossier ACDC
 
-Issuee-less (an *attestation* — no `a.i`; the dossier is an affidavit about a
-collection, not a credential about a subject). The ACDC envelope plus:
+Issuee-less, i.e. an *attestation* with no `a.i`: the dossier is an affidavit
+about a collection, not a credential about a subject. The ACDC envelope plus:
 
-- **`a` — the AAV cover sheet (proximate metadata only; evidence stays in `e`).**
+- **`a` — the AAV cover sheet.** Proximate metadata only; evidence stays in `e`.
   Mapped to the GLEIF AAV checklist (v2.5): `lou`, `LEI`,
   `accreditationCertificateDate`, `scope`, `reportingPeriod`, `ref`, `submitter`
   and `authorizedRepresentative` contact blocks, `attestation` (statement +
   confirmed), `additionalQuestions` (the seven yes/no confirmations), and
-  `checklist` — the full v2.5 catalogue keyed by checklist id (`1`..`12`,
+  `checklist`, the full v2.5 catalogue keyed by checklist id (`1`..`12`,
   `8a`..`8k`); every component is addressed with a `status` (`uploaded` /
   `to_be_provided` / `not_applicable` / `not_being_provided`), optional
   `reason` / `dueDate` / `files`, and (when provided) an `artifact` reference to
   the edge holding that component's committed digest.
 - **`e` — the evidence edges.** `authority` → the ECR, plus one line-item edge
-  per *provided* component-document wrapper (named for its checklist component —
-  `questionnaire`, `financials`, …; the dossier schema enumerates a slot per
-  component). Edge names are free-form: the verifier reserves only `d` and
+  per *provided* component-document wrapper, named for its checklist component
+  (`questionnaire`, `financials`, …); the dossier schema enumerates a slot per
+  component. Edge names are free-form: the verifier reserves only `d` and
   `authority` and resolves every other edge by SAID.
 
 Schema: [`schemas/dossier.json`](../schemas/dossier.json); cover-sheet builder:
-`src/aav/coversheet.py` (the v2.5 component catalogue + the attestation text).
+`src/aav/coversheet.py`, which holds the v2.5 component catalogue and the
+attestation text.
 
 ### Supporting schemas
 
@@ -207,19 +210,19 @@ production swaps them for the published normative vLEI schemas.
 }
 ```
 
-Both the wrapper and the dossier are **issuee-less** — affidavits about a
+Both the wrapper and the dossier are **issuee-less**: affidavits about a
 collection, not credentials about a subject. Keep that correct; it is the most
 common conceptual error.
 
 ### Schema design constraints (important)
 
 The schemas are intentionally **flat Draft-07 with no `allOf`/`$ref` and no
-`definitions`** — see §6 for why this is forced by keripy's validator. The dossier
-spec's base-schema conformance (a schema IS-A dossier *iff* its `allOf` contains a
-`$ref` to the base dossier SAID, `draft/2020-12`) is therefore a **schema-swap
+`definitions`**; §6 explains why keripy's validator forces this. Under the dossier
+spec, a schema IS-A dossier *iff* its `allOf` contains a `$ref` to the base
+dossier SAID (`draft/2020-12`); that conformance is therefore a **schema-swap
 concern**, adopted with the published normative schemas + a dossier-conformant
-validator — not retrofitted onto the keripy-validated stubs. Recognition in the
-meantime is the **governed-schema-SAID allowlist** in the verifier policy (§5).
+validator rather than retrofitted onto the keripy-validated stubs. Recognition in
+the meantime is the **governed-schema-SAID allowlist** in the verifier policy (§5).
 
 ---
 
@@ -230,9 +233,9 @@ meantime is the **governed-schema-SAID allowlist** in the verifier policy (§5).
 A real VVP dossier verifier (the OVC reference, `app/vvp/dossier/validator.py`)
 surfaces two sibling edges off the dossier root: `vetting` (the LE) and `delsig`
 (the signing authority). AAV instead carries a **single `authority` edge** to the
-ECR and reaches the LE by traversing the ECR's own `le` edge — which is already
-normative in the vLEI ECR schema, so a direct `vetting` edge would duplicate a
-link the verifier must traverse anyway. The chain is:
+ECR and reaches the LE by traversing the ECR's own `le` edge. That edge is
+already normative in the vLEI ECR schema, so a direct `vetting` edge would
+duplicate a link the verifier must traverse anyway. The chain is:
 
 ```
 dossier --authority--> ECR --le--> LE --qvi--> QVI --(issued by)--> GLEIF
@@ -245,21 +248,21 @@ reviewer doesn't read the missing `vetting` edge as an omission.
 
 Leave operators to the ACDC default (keripy `vdr/verifying.py:verifyChain`):
 
-- An **issuee-less** target (the wrappers) defaults to **NI2I** — only "is it
+- An **issuee-less** target (the wrappers) defaults to **NI2I**: only "is it
   issued."
 - A target **with an issuee** (the ECR, whose issuee is the signer) defaults to
   **I2I**, which requires the referring credential's issuer to equal the target's
   issuee. The dossier's issuer *is* the signer, who *is* the ECR's issuee, so it
   validates by construction. Likewise ECR→LE (`ECR.issuer == LE.issuee`, the LOU)
   and LE→QVI (`LE.issuer == QVI-cred.issuee`, the QVI). So `{n, s}` edges need no
-  explicit `o`. (This is why the PoC models the *LE-issued ECR* variant — it keeps
-  every hop a natural issuer-to-issuee match.)
+  explicit `o`. This is why the PoC models the *LE-issued ECR* variant: it keeps
+  every hop a natural issuer-to-issuee match.
 
 ### Graph-root invariant
 
-The dossier must be the unique **source-only** node — never the target of any edge
-across the ACDCs in the package. This is the structural form of issuer-centric
-(the dossier points down at LE/role/artifacts and is never pointed at) and matches
+The dossier must be the unique **source-only** node: never the target of any edge
+across the ACDCs in the package. This is the structural form of issuer-centric:
+the dossier points down at LE/role/artifacts and is never pointed at. It matches
 how a VVP verifier derives the dossier root (`build_credential_graph`: roots =
 nodes that are no edge's target). Enforce it (§5).
 
@@ -268,12 +271,13 @@ nodes that are no edge's target). Enforce it (§5).
 ## 5. Verification algorithm and acceptance policy
 
 An independent verifier ingests the CESR package into a **fresh** datastore and
-reconstructs all key state from the stream alone — no live contact with the LOU,
+reconstructs all key state from the stream alone: no live contact with the LOU,
 no CA. The verdict is three-valued (per the OVC/VVP model):
 
 - **VALID** — every check passes and every credential's schema is governed.
-- **INVALID** — a check definitively fails (bad SAID/signature, chain does not
-  reach a trusted root, revoked/expired, tampered document, graph-root violated).
+- **INVALID** — a check definitively fails: bad SAID/signature, a chain that does
+  not reach a trusted root, revoked/expired credentials, a tampered document, a
+  violated graph-root.
 - **INDETERMINATE** — the structure and crypto are fine, but a credential in the
   graph carries a schema SAID the verifier does not govern, so it cannot decide.
 
@@ -285,10 +289,10 @@ no CA. The verdict is three-valued (per the OVC/VVP model):
 - **Reference time** — the instant revocation/validity is evaluated at; a
   revocation counts only if it occurred at/before it.
 
-> **GLEIF is both root and relying party.** Unlike VVP (where the verifier is a
-> downstream carrier trusting *other* parties' roots), in AAV GLEIF is
+> **GLEIF is both root and relying party.** Unlike in VVP, where the verifier is
+> a downstream carrier trusting *other* parties' roots, in AAV GLEIF is
 > simultaneously the root the chain terminates at and the party verifying. So the
-> policy is not a third-party judgment call — it is GLEIF asserting *its own*
+> policy is not a third-party judgment call; it is GLEIF asserting *its own*
 > governed schema set and *its own* root, and rejecting anything that does not
 > chain to it. This makes the governed allowlist trivial to populate
 > authoritatively, and makes INDETERMINATE the correct verdict for any credential
@@ -309,7 +313,7 @@ flowchart TD
     C4 -- yes --> P(["VALID — accept the submission"])
 ```
 
-1. **ingest** — locate the dossier (its schema is the governed dossier type).
+1. **ingest** — locate the dossier by its schema, the governed dossier type.
 2. **graph-root** — the dossier is the unique source-only node (§4).
 3. **governance** — every credential reachable from the dossier carries a governed
    schema SAID; otherwise INDETERMINATE.
@@ -333,7 +337,7 @@ Reference implementation: `src/aav/verify.py` (`Policy`, `default_policy`,
 
 ## 6. keripy implementation notes
 
-The PoC is built on keripy 1.2.x. These are the non-obvious, hard-won facts — the
+The PoC is built on keripy 1.2.x. These are the non-obvious, hard-won facts: the
 things that cost time, verified against the installed source.
 
 - **Issuance is doer-driven.** Registry inception and credential issuance run
@@ -342,7 +346,7 @@ things that cost time, verified against the installed source.
   `while not complete:` loops so the Doist advances the registrar/witness doers; a
   plain blocking loop deadlocks.
 - **A DoDoer must remove every doer it adds**, or the Doist runs to its full time
-  `limit` before returning (looks like a 60–90 s hang). When the work generator
+  `limit` before returning, which looks like a 60–90 s hang. When the work generator
   removes them all and returns, the DoDoer signals done and the Doist exits
   immediately.
 - **Anchoring pattern.** `makeRegistry` → `hab.interact(data=[SealEvent(...)])` →
@@ -351,7 +355,7 @@ things that cost time, verified against the installed source.
   `rgy.processEscrows()` until `complete()`.
 - **Signing is a KEL anchor.** The dossier's issuance is sealed into the signer's
   KEL by an interaction event. The KEL anchor for the verifier's *signature* check
-  comes from `vcState(...).a` = `{s: KEL-sn, d: KEL-event-said}` — **not**
+  comes from `vcState(...).a` = `{s: KEL-sn, d: KEL-event-said}`, **not**
   `reger.cancs`/`cloneCred`, which hold the SealSourceTriples (prefixer ≠ issuer).
 - **Schema validation is Draft-7 with `resolver=None`.** Both
   `Credentialer.validate` and `Verifier.processCredential` build
@@ -369,15 +373,16 @@ things that cost time, verified against the installed source.
   controller OOBIs first (`oobiing.Oobiery`), then collect inception receipts with
   `agenting.Receiptor` and anchoring-event receipts via the Registrar's
   `WitnessReceiptor`. The standard demo pool (`kli witness demo`) serves the
-  canonical wan/wil/wes AIDs on HTTP 5642/5643/5644 — trust the live OOBI over
+  canonical wan/wil/wes AIDs on HTTP 5642/5643/5644; trust the live OOBI over
   salt-derivation when they disagree.
 - **CESR package, emit and replay.** Emit KELs → registry (vcp) TELs → credential
   (iss) TELs → ACDCs (each with a `SealSourceTriples`). Replay stands up a fresh
   `Kevery`+`Tevery`+`Verifier` over a temp datastore and parses with
-  `Parser(kvy=, tvy=, vry=)`. To stay robust to keripy's all-or-nothing save
-  (`processCredential` refuses to save a credential whose edge target is revoked),
-  source credential *content* by scanning the stream for `{"v":"ACDC` message
-  starts (ACDCs are self-delimiting JSON) and use the live Tevery only for *state*.
+  `Parser(kvy=, tvy=, vry=)`. keripy's save is all-or-nothing: `processCredential`
+  refuses to save a credential whose edge target is revoked. To stay robust to
+  that, source credential *content* by scanning the stream for `{"v":"ACDC`
+  message starts (ACDCs are self-delimiting JSON) and use the live Tevery only
+  for *state*.
 - **`openHby` is a context manager.** Keep it open for the lifetime of any state
   you read; a GC'd generator closes the db.
 - **State under `artifacts/`.** Root the Habery (and a hand-built `viring.Reger`)
@@ -418,8 +423,8 @@ the documents.
 
 ## 8. Path to production
 
-The PoC's KERI layer — AIDs, witnesses, KELs/TELs, ACDCs, CESR, anchoring, and the
-verification algorithm — is real and unchanged toward production. The deliberate
+The PoC's KERI layer (AIDs, witnesses, KELs/TELs, ACDCs, CESR, anchoring, and the
+verification algorithm) is real and unchanged toward production. The deliberate
 stubs and their swaps:
 
 - **GLEIF root** — a locally minted root AID stands in for GLEIF's real root of
@@ -427,7 +432,7 @@ stubs and their swaps:
 - **vLEI schemas** — minimal local stubs of the right shape; swap for the published
   normative QVI/LE/ECR schemas and **base-schema-conformant dossier/wrapper
   schemas** (`allOf`/`$ref`, `draft/2020-12`), validated by a dossier-conformant
-  validator. Then update the governed-schema-SAID allowlist to the new SAIDs — the
+  validator. Then update the governed-schema-SAID allowlist to the new SAIDs, the
   policy mechanism that makes the swap meaningful.
 - **Transport** — submission is an **IPEX grant** in production (keripy
   `vc/protocoling`, `kli ipex grant/admit`); the PoC emits the equivalent
@@ -439,7 +444,7 @@ stubs and their swaps:
 
 ## References
 
-- [Verifiable Dossiers specification][dossier] (ToIP KSWG) — [Foreign Artifact
+- [Verifiable Dossiers specification][dossier] (ToIP KSWG): [Foreign Artifact
   Wrappers][faw], [base schema][dossier-base]
 - [Verifiable Voice Protocol draft-05][vvp]; [OVC VVP verifier][ovc]
   (`app/vvp/dossier/validator.py`, `app/vvp/acdc/graph.py`)
